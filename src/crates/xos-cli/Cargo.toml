@@ -10,7 +10,7 @@ default-run = "xos"
 xos = { path = "../../..", default-features = false }
 xos-core = { path = "../xos-core", default-features = false }
 xos-app = { path = "../xos-app" }
-xos-python = { path = "../xos-python", features = ["llama_ct2"] }
+xos-python = { path = "../xos-python" }
 clap = { version = "4.4.10", features = ["derive"] }
 dialoguer = "0.11"
 serde_json = "1"
@@ -24,6 +24,7 @@ ctrlc = "3.4"
 
 [features]
 whisper_ct2 = ["xos-app/whisper_ct2", "xos-python/whisper_ct2"]
+llama_ct2 = ["xos-python/llama_ct2"]
 
 [[bin]]
 name = "xos"
