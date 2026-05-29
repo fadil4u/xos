@@ -25,8 +25,8 @@ class ChatApp(xos.Application):
     def __init__(self):
         super().__init__()
 
-        self._model_name    = "LLaMA 3.2 · 3B Instruct"
-        self._model         = xos.ai.chat.llama.load("3b-instruct", template=None)
+        self._model_name    = "LLaMA 3.2 · 1B Instruct"
+        self._model         = xos.ai.chat.llama.load("1b-instruct", template=None)
         self._messages      = []
         self._generating    = False
         self._summarizing   = False
