@@ -21,7 +21,6 @@ def test_model_path():
 
 @xos.test
 def test_whisper_tiny_inference():
-    # 0.5 seconds of silence at 16kHz — valid audio, whisper returns empty string or whitespace
     sample_rate = 16000
     silence = [0.0] * (sample_rate // 2)
 
@@ -30,19 +29,17 @@ def test_whisper_tiny_inference():
         result = model.forward(silence, sample_rate=sample_rate)
     except RuntimeError as e:
         if "unavailable in this build" in str(e):
-            return  # whisper_ct2 feature not compiled in — skip
+            return
         raise
 
     assert isinstance(result, str), (
         f"Expected whisper.forward() to return a string, got: {type(result)}"
     )
 
-    # verify all required model files landed under xos.path.models()
     model_dir = xos.path.dotxos / "models" / "whisper" / "tiny-ct2"
     for filename in ("model.bin", "config.json", "tokenizer.json", "preprocessor_config.json"):
         f = model_dir / filename
         assert f.exists(), f"Missing expected model file: {f}"
-
 
 @xos.test
 def test_llama_ct2_inference():
@@ -51,39 +48,64 @@ def test_llama_ct2_inference():
         result = model.forward("Reply with one word: yes")
     except RuntimeError as e:
         if "unavailable in this build" in str(e):
-            return  # llama_ct2 feature not compiled in — skip
+            return
         raise
 
     assert isinstance(result, str), (
-        f"Expected llama.forward() to return a string, got: {type(result)}"
+        f"Expected forward() to return string, got: {type(result)}"
     )
-    assert len(result.strip()) > 0, "Expected non-empty reply from LLaMA"
 
-    model_dir = xos.path.dotxos / "models" / "chat" / "llama" / "1b-instruct-ct2"
-    for filename in ("model.bin", "config.json", "vocabulary.json"):
+    assert len(result.strip()) > 0, (
+        "Expected non-empty inference result"
+    )
+
+    model_dir = (
+        xos.path.dotxos
+        / "models"
+        / "chat"
+        / "llama"
+        / "1b-instruct-ct2"
+    )
+
+    for filename in (
+        "model.bin",
+        "config.json",
+        "vocabulary.json",
+    ):
         f = model_dir / filename
-        assert f.exists(), f"Missing expected model file: {f}"
+        assert f.exists(), (
+            f"Missing expected model file: {f}"
+        )
 
 
 @xos.test
-def test_llama_ct2_async():
+def test_llama_ct2_streaming():
     try:
         model = xos.ai.chat.llama.load("1b-instruct")
-        model.submit("Reply with one word: yes")
+        handle = model.forward(
+            "Reply with one word: yes",
+            streaming=True
+        )
     except RuntimeError as e:
         if "unavailable in this build" in str(e):
-            return  # llama_ct2 feature not compiled in — skip
+            return
         raise
 
-    deadline = time.time() + 120  # 2 minutes
-    result = None
+    result = ""
+
+    deadline = time.time() + 120
+
     while time.time() < deadline:
-        result = model.poll()
-        if result is not None:
+        token = handle.poll()
+
+        if token is None:
             break
 
-    assert result is not None, "poll() never returned a result within 120 seconds"
-    assert isinstance(result, str), (
-        f"Expected poll() to return a string, got: {type(result)}"
+        if token:
+            result += token
+        else:
+            time.sleep(0.001)
+
+    assert len(result.strip()) > 0, (
+        "Expected non-empty streaming result"
     )
-    assert len(result.strip()) > 0, "Expected non-empty reply from async LLaMA poll"
