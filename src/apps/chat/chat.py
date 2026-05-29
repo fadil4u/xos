@@ -7,6 +7,10 @@ _HEADER_SIZE = 20.0
 _INPUT_H     = 0.10
 _HEADER_H    = 0.06
 
+_TOKEN_CHARS   = 1.3   # rough chars-per-token estimate for English
+_CTX_THRESHOLD = 3000  # estimated tokens before triggering summarisation
+_KEEP_RECENT   = 4     # messages to keep verbatim (2 full turns)
+
 
 def _text(app, x1, y1, x2, y2, **kw):
     x1, y1, x2, y2 = app.safe_region.renormalize(x1, y1, x2, y2)
@@ -21,10 +25,14 @@ class ChatApp(xos.Application):
     def __init__(self):
         super().__init__()
 
-        self._model_name = "LLaMA 3.2 · 1B Instruct"
-        self._model      = xos.ai.chat.llama.load("1b-instruct")
-        self._messages   = []
-        self._generating = False
+        self._model_name    = "LLaMA 3.2 · 3B Instruct"
+        self._model         = xos.ai.chat.llama.load("3b-instruct", template=None)
+        self._messages      = []
+        self._generating    = False
+        self._summarizing   = False
+        self._current_reply = ""
+        self._summary_buf   = ""
+        self._stream_handle = None
 
         self.keyboard  = xos.ui.onscreen_keyboard()
         self.header    = _text(self, 0.0, 0.0, 1.0, _HEADER_H,
@@ -34,7 +42,47 @@ class ChatApp(xos.Application):
         self.input_box = _text(self, 0.0, 0.87, 1.0, 0.97,
                                editable=True, show_cursor=True)
 
-    # ------------------------------------------------------------------ logic
+    # ------------------------------------------------------------------ history
+
+    def _estimate_tokens(self):
+        chars = sum(len(m["content"]) for m in self._messages)
+        return int(chars / _TOKEN_CHARS)
+
+    def _needs_summary(self):
+        return (
+            len(self._messages) > _KEEP_RECENT
+            and self._estimate_tokens() > _CTX_THRESHOLD
+        )
+
+    def _build_summary_prompt(self):
+        to_summarize = self._messages[:-_KEEP_RECENT]
+        parts = ["<|begin_of_text|>"]
+        for m in to_summarize:
+            parts.append(
+                f"<|start_header_id|>{m['role']}<|end_header_id|>\n\n"
+                f"{m['content']}<|eot_id|>"
+            )
+        parts.append(
+            "<|start_header_id|>user<|end_header_id|>\n\n"
+            "Summarise this conversation so far in 2-3 sentences, "
+            "preserving the key facts and context.\n"
+            "<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+        )
+        return "".join(parts)
+
+    def _start_summary(self):
+        self._summarizing   = True
+        self._summary_buf   = ""
+        self._stream_handle = self._model.forward(
+            self._build_summary_prompt(), streaming=True
+        )
+
+    def _apply_summary(self, text):
+        self._messages = [
+            {"role": "system", "content": f"Summary of earlier conversation: {text.strip()}"}
+        ] + self._messages[-_KEEP_RECENT:]
+        self._summarizing = False
+        self._summary_buf = ""
 
     def _build_raw(self):
         parts = ["<|begin_of_text|>"]
@@ -46,13 +94,16 @@ class ChatApp(xos.Application):
         parts.append("<|start_header_id|>assistant<|end_header_id|>\n\n")
         return "".join(parts)
 
+    # ------------------------------------------------------------------ input
+
     def _submit(self, text):
         text = text.strip()
-        if not text or self._generating:
+        if not text or self._generating or self._summarizing:
             return
         self._messages.append({"role": "user", "content": text})
-        self._generating = True
-        self._model.submit(self._build_raw(), template=False)
+        self._current_reply = ""
+        self._generating    = True
+        self._stream_handle = self._model.forward(self._build_raw(), streaming=True)
 
     def _clear_input(self):
         nid = getattr(self.input_box, "_native_id", None)
@@ -63,47 +114,71 @@ class ChatApp(xos.Application):
                 pass
         self.input_box.text = ""
 
+    # ------------------------------------------------------------------ render
+
     def _history_markup(self):
         lines = []
         for m in self._messages:
             if m["role"] == "user":
                 label = f"[You](color=CYAN size={_LABEL_SIZE})"
-            else:
+                lines.append(f"{label}  {m['content']}")
+            elif m["role"] == "assistant":
                 label = f"[AI ](color=GREEN size={_LABEL_SIZE})"
-            lines.append(f"{label}  {m['content']}")
+                lines.append(f"{label}  {m['content']}")
         if self._generating:
-            dots = "." * (1 + (self.t // 20) % 3)
-            lines.append(f"[thinking{dots}](color=GRAY size={_LABEL_SIZE})")
+            label = f"[AI ](color=GREEN size={_LABEL_SIZE})"
+            reply = self._current_reply if self._current_reply else "…"
+            lines.append(f"{label}  {reply}▍")
+        elif self._summarizing:
+            lines.append(f"[···](color=CYAN size={_LABEL_SIZE})  [compressing memory…](color=CYAN size={_MSG_SIZE})")
         return "\n\n".join(lines)
 
     def _header_markup(self):
-        status = (
-            f"[●](color=YELLOW size={_HEADER_SIZE})"
-            if self._generating
-            else f"[●](color=GREEN size={_HEADER_SIZE})"
-        )
+        if self._summarizing:
+            status = f"[●](color=CYAN size={_HEADER_SIZE})"
+            note   = f"  [compressing…](color=CYAN size={_HEADER_SIZE})"
+        elif self._generating:
+            status = f"[●](color=YELLOW size={_HEADER_SIZE})"
+            note   = ""
+        else:
+            status = f"[●](color=GREEN size={_HEADER_SIZE})"
+            note   = ""
         return (
             f"  [xos chat](color=WHITE size={_HEADER_SIZE})  "
             f"[·](color=GRAY size={_HEADER_SIZE})  "
             f"[{self._model_name}](color=GRAY size={_HEADER_SIZE})  "
-            f"{status}"
+            f"{status}{note}"
         )
 
     # ------------------------------------------------------------------ tick
 
     def tick(self):
-        # Poll worker — same pattern as transcribe draining result_rx each tick.
-        if self._generating:
-            reply = self._model.poll()
-            if reply is not None:
-                self._messages.append({"role": "assistant", "content": reply})
-                self._generating = False
+        if self._stream_handle is not None:
+            while True:
+                token = self._stream_handle.poll()
+                if token is None:
+                    self._stream_handle = None
+                    if self._summarizing:
+                        self._apply_summary(self._summary_buf)
+                    else:
+                        self._messages.append({"role": "assistant", "content": self._current_reply})
+                        self._current_reply = ""
+                        self._generating    = False
+                        if self._needs_summary():
+                            self._start_summary()
+                    break
+                elif token == "":
+                    break
+                else:
+                    if self._summarizing:
+                        self._summary_buf += token
+                    else:
+                        self._current_reply += token
 
         self.input_box.focused = True
         self.keyboard.tick(self)
         self.frame.clear(_BG)
 
-        # Dynamic layout: input box always sits just above keyboard.
         kb = self.keyboard.y1
         self.input_box.y1 = kb - _INPUT_H
         self.input_box.y2 = kb
@@ -112,7 +187,6 @@ class ChatApp(xos.Application):
         self.header.text  = self._header_markup()
         self.history.text = self._history_markup()
 
-        # Enter submits.
         raw = getattr(self.input_box, "text", "")
         if "\n" in raw or "\r" in raw:
             line = raw.replace("\r", "").split("\n")[0]
