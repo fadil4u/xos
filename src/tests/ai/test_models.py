@@ -40,7 +40,7 @@ def test_whisper_tiny_inference():
     for filename in ("model.bin", "config.json", "tokenizer.json", "preprocessor_config.json"):
         f = model_dir / filename
         assert f.exists(), f"Missing expected model file: {f}"
-        
+
 @xos.test
 def test_llama_ct2_inference():
     try:
