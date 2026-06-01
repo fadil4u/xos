@@ -118,6 +118,11 @@ fn path_data(vm: &VirtualMachine) -> PyResult<String> {
     xos_core::fs::data_dir_string().map_err(|e| vm.new_runtime_error(e))
 }
 
+fn path_models(vm: &VirtualMachine) -> PyResult<String> {
+    let base = xos_core::fs::data_dir_string().map_err(|e| vm.new_runtime_error(e))?;
+    Ok(format!("{}/models", base))
+}
+
 /// Repository root (dev / `cargo` builds). `None` on iOS, embedded, or `cargo install` when no
 /// checkout is on disk.
 #[cfg(not(target_arch = "wasm32"))]
@@ -137,6 +142,7 @@ pub fn make_path_module(vm: &VirtualMachine) -> PyRef<PyModule> {
     let m = vm.new_module("xos.path", vm.ctx.new_dict(), None);
     let _ = m.set_attr("data", vm.new_function("data", path_data), vm);
     let _ = m.set_attr("code", vm.new_function("code", path_code), vm);
+    let _ = m.set_attr("models", vm.new_function("models", path_models), vm);
 
     fn data_dir_py(vm: &VirtualMachine) -> PyResult {
         path_data(vm).map(|s| vm.ctx.new_str(s.as_str()).into())

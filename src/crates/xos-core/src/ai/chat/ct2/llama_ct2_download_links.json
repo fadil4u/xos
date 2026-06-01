@@ -1,0 +1,8 @@
+{
+  "1b-instruct-ct2": {
+    "zip_url": "https://huggingface.co/fadil4u/llama-ct2-int8/resolve/main/Llama-3.2-1B-Instruct-ct2-int8.zip?download=true"
+  },
+  "3b-instruct-ct2": {
+    "zip_url": "https://huggingface.co/fadil4u/llama-ct2-int8/resolve/main/Llama-3.2-3B-Instruct-ct2-int8.zip?download=true"
+  }
+}

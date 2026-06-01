@@ -22,6 +22,11 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 base64 = "0.22"
 ctrlc = "3.4"
 
+[features]
+default = ["llama_ct2", "whisper_ct2"]
+whisper_ct2 = ["xos-app/whisper_ct2", "xos-python/whisper_ct2"]
+llama_ct2 = ["xos-python/llama_ct2"]
+
 [[bin]]
 name = "xos"
 path = "src/main.rs"
