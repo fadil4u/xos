@@ -184,13 +184,19 @@ class StreamHandle:
 
 class LlamaModel:
     def __init__(self, size, template):
+        self._handle_id = None
         self._handle_id = _create_handle_native(size)
         self._template_fn = _TEMPLATES.get(template) if template else None
 
     def __del__(self):
         # Releases the strong Arc. When the last handle for this model is
         # released the worker thread exits and the model is freed from RAM.
-        _release_handle_native(self._handle_id)
+        try:
+            hid = getattr(self, "_handle_id", None)
+            if hid is not None:
+                _release_handle_native(hid)
+        except Exception:
+            pass
 
     def _apply_template(self, prompt):
         if self._template_fn is not None:
