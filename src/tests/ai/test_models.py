@@ -23,13 +23,9 @@ def test_whisper_tiny_inference():
     sample_rate = 16000
     silence = [0.0] * (sample_rate // 2)
 
-    try:
-        model = xos.ai.whisper.load("tiny")
-        result = model.forward(silence, sample_rate=sample_rate)
-    except RuntimeError as e:
-        if "unavailable in this build" in str(e):
-            return
-        raise
+    model = xos.ai.whisper.load("tiny")
+    result = model.forward(silence, sample_rate=sample_rate)
+    print("result:", result)
 
     assert isinstance(result, str), (
         f"Expected whisper.forward() to return a string, got: {type(result)}"
