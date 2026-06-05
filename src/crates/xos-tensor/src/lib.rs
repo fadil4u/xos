@@ -10,13 +10,12 @@ pub mod wgpu_init;
 pub use burn::tensor::backend::Backend;
 pub use burn::tensor::{ElementConversion, Int, Shape, TensorData};
 
-/// Default backend: Burn WGPU (Metal on Apple, WebGPU in the browser, Vulkan/SPIR-V elsewhere).
-#[cfg(any(
-    all(not(target_os = "ios"), not(target_arch = "wasm32")),
-    target_os = "ios",
-    target_arch = "wasm32"
-))]
+/// Native default backend: Burn WGPU.
+#[cfg(any(all(not(target_os = "ios"), not(target_arch = "wasm32")), target_os = "ios"))]
 pub use burn_wgpu::{Wgpu, WgpuDevice};
+/// Wasm default backend: Burn NdArray (CPU) for broad compatibility in headless browsers.
+#[cfg(target_arch = "wasm32")]
+pub use burn_ndarray::{NdArray as Wgpu, NdArrayDevice as WgpuDevice};
 
 pub use conv::{conv2d, depthwise_conv2d};
 
@@ -26,7 +25,14 @@ pub type XosDevice = WgpuDevice;
 
 /// Label for Python `tensor.device` after GPU-backed ops.
 pub fn compute_device_label() -> &'static str {
+    #[cfg(target_arch = "wasm32")]
+    {
+        return "cpu";
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
     "gpu"
+    }
 }
 
 use burn::tensor::Float;

@@ -15,7 +15,7 @@ use xos_core::ui::{AudioInputMenuDown, AudioInputSelector, TranscribeLanguageSel
 use fontdue::Font;
 use std::collections::VecDeque;
 use std::io::{self, Write};
-use std::time::{Duration, Instant};
+use xos_core::time::{Duration, Instant};
 
 const BG: (u8, u8, u8, u8) = (0, 0, 0, 255);
 const WAVE_BASELINE: (u8, u8, u8) = (120, 124, 132);

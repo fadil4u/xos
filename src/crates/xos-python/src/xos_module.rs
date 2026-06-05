@@ -984,9 +984,24 @@ fn xos_print_color(args: FuncArgs, vm: &VirtualMachine) -> PyResult {
     } else {
         "\n".to_string()
     };
-    let rendered = apply_minecraft_colors(&text);
-    print!("{rendered}{end}");
-    let _ = std::io::stdout().flush();
+    #[cfg(target_arch = "wasm32")]
+    {
+        // Keep ANSI colors for terminal replay via wasm test runner.
+        let rendered = apply_minecraft_colors(&text);
+        if end == "\n" {
+            xos_core::print(&rendered);
+        } else {
+            let mut line = rendered;
+            line.push_str(&end);
+            xos_core::print(&line);
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let rendered = apply_minecraft_colors(&text);
+        print!("{rendered}{end}");
+        let _ = std::io::stdout().flush();
+    }
     Ok(vm.ctx.none())
 }
 

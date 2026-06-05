@@ -26,7 +26,13 @@ class ChatApp(xos.Application):
         super().__init__()
 
         self._model_name    = "LLaMA 3.2 · 1B Instruct"
-        self._model         = xos.ai.chat.llama.load("1b-instruct", template=None)
+        self._model         = None
+        self._model_error   = None
+        try:
+            self._model = xos.ai.chat.llama.load("1b-instruct", template=None)
+        except Exception as e:
+            self._model_name  = "LLaMA unavailable"
+            self._model_error = str(e)
         self._messages      = []
         self._generating    = False
         self._summarizing   = False
@@ -71,6 +77,11 @@ class ChatApp(xos.Application):
         return "".join(parts)
 
     def _start_summary(self):
+        if self._model is None:
+            self._summarizing = False
+            self._summary_buf = ""
+            self._stream_handle = None
+            return
         self._summarizing   = True
         self._summary_buf   = ""
         self._stream_handle = self._model.forward(
@@ -101,6 +112,17 @@ class ChatApp(xos.Application):
         if not text or self._generating or self._summarizing:
             return
         self._messages.append({"role": "user", "content": text})
+        if self._model is None:
+            reason = self._model_error if self._model_error else "model unavailable in this build"
+            self._messages.append({
+                "role": "assistant",
+                "content": (
+                    "Chat model is unavailable here. "
+                    "Run native build with llama_ct2 enabled to use local chat.\n"
+                    f"({reason})"
+                ),
+            })
+            return
         self._current_reply = ""
         self._generating    = True
         self._stream_handle = self._model.forward(self._build_raw(), streaming=True)

@@ -19,7 +19,6 @@ burn-wgpu = { version = "=0.21.0-pre.3", default-features = false, features = ["
 burn = { version = "=0.21.0-pre.3", default-features = false, features = ["wgpu"] }
 burn-wgpu = { version = "=0.21.0-pre.3", default-features = false, features = ["std", "fusion", "metal"] }
 
-# WASM: WGPU + WebGPU (browser).
+# WASM: CPU backend to avoid hard WebGPU adapter requirement in headless/browser runtimes.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-burn = { version = "=0.21.0-pre.3", default-features = false, features = ["wgpu"] }
-burn-wgpu = { version = "=0.21.0-pre.3", default-features = false, features = ["std", "fusion", "webgpu"] }
+burn = { version = "=0.21.0-pre.3", default-features = false, features = ["ndarray"] }

@@ -9,7 +9,7 @@ description = "WebAssembly cdylib entry for xos (used by wasm-pack; native CLI u
 crate-type = ["cdylib"]
 
 [dependencies]
-xos = { path = "../../..", default-features = false }
+xos = { path = "../../.." }
 xos-tensor = { path = "../xos-tensor" }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
