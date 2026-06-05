@@ -112,6 +112,88 @@ fn command_exists(cmd: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn resolve_tool_command(candidates: &[&str]) -> Option<String> {
+    for candidate in candidates {
+        if command_exists(candidate) {
+            return Some((*candidate).to_string());
+        }
+    }
+    None
+}
+
+fn ensure_playwright_ready(project_root: &Path) -> Result<PathBuf, String> {
+    #[cfg(target_os = "windows")]
+    let npm_cmd = resolve_tool_command(&["npm.cmd", "npm"]).ok_or_else(|| {
+        "npm is required for `xos test --wasm` (if PowerShell blocks npm.ps1, ensure npm.cmd is on PATH)"
+            .to_string()
+    })?;
+    #[cfg(not(target_os = "windows"))]
+    let npm_cmd = resolve_tool_command(&["npm"]).ok_or_else(|| {
+        "npm is required for `xos test --wasm` (Node is installed but npm is unavailable)".to_string()
+    })?;
+
+    #[cfg(target_os = "windows")]
+    let npx_cmd = resolve_tool_command(&["npx.cmd", "npx"]).ok_or_else(|| {
+        "npx is required for `xos test --wasm` (if PowerShell blocks npx.ps1, ensure npx.cmd is on PATH)"
+            .to_string()
+    })?;
+    #[cfg(not(target_os = "windows"))]
+    let npx_cmd = resolve_tool_command(&["npx"]).ok_or_else(|| {
+        "npx is required for `xos test --wasm` (Node is installed but npx is unavailable)".to_string()
+    })?;
+
+    let node_dir = project_root
+        .join("target")
+        .join("wasm")
+        .join(".xos-wasm-node-runner");
+    fs::create_dir_all(&node_dir)
+        .map_err(|e| format!("failed to create node runtime dir {}: {e}", node_dir.display()))?;
+
+    let package_json_path = node_dir.join("package.json");
+    if !package_json_path.is_file() {
+        let package_json = r#"{
+  "name": "xos-wasm-test-runner",
+  "private": true
+}
+"#;
+        fs::write(&package_json_path, package_json).map_err(|e| {
+            format!(
+                "failed to write local wasm test package.json {}: {e}",
+                package_json_path.display()
+            )
+        })?;
+    }
+
+    let playwright_marker = node_dir.join("node_modules").join("playwright").join("package.json");
+    if !playwright_marker.is_file() {
+        println!("📦 Installing local Playwright runtime for wasm tests...");
+        let status = Command::new(&npm_cmd)
+            .args(["install", "--save-dev", "playwright", "--no-fund", "--no-audit"])
+            .current_dir(&node_dir)
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit())
+            .status()
+            .map_err(|e| format!("failed to run npm install for Playwright: {e}"))?;
+        if !status.success() {
+            return Err("npm install playwright failed".to_string());
+        }
+    }
+
+    println!("📦 Ensuring Playwright Chromium is installed...");
+    let browser_status = Command::new(&npx_cmd)
+        .args(["playwright", "install", "chromium"])
+        .current_dir(&node_dir)
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status()
+        .map_err(|e| format!("failed to run Playwright browser install: {e}"))?;
+    if !browser_status.success() {
+        return Err("Playwright browser install failed".to_string());
+    }
+
+    Ok(node_dir)
+}
+
 fn build_wasm_test_runner_source(
     test_files: &[PathBuf],
     filter_name: Option<&str>,
@@ -180,8 +262,8 @@ print("{sentinel} " + ("1" if _exit_ok else "0"))
     Ok(script)
 }
 
-fn write_playwright_runner_script(port: u16, url: &str) -> Result<PathBuf, String> {
-    let tmp = std::env::temp_dir().join(format!(
+fn write_playwright_runner_script(node_runner_dir: &Path, port: u16, url: &str) -> Result<PathBuf, String> {
+    let tmp = node_runner_dir.join(format!(
         "xos-wasm-test-runner-{}-{}.mjs",
         std::process::id(),
         SystemTime::now()
@@ -280,9 +362,16 @@ pub fn run_wasm_test_suite(tests_dir: &Path, filter_name: Option<&str>) -> i32 {
 
     if !command_exists("node") {
         eprintln!("❌ Node.js is required for `xos test --wasm`.");
-        eprintln!("   Install Node and Playwright (`npm i -D playwright`) in this repo.");
+        eprintln!("   Install Node.js and retry.");
         return 1;
     }
+    let node_runner_dir = match ensure_playwright_ready(&project_root) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("❌ {e}");
+            return 1;
+        }
+    };
 
     let source = match build_wasm_test_runner_source(&test_files, filter_name) {
         Ok(s) => s,
@@ -332,7 +421,7 @@ pub fn run_wasm_test_suite(tests_dir: &Path, filter_name: Option<&str>) -> i32 {
     println!("🧪 Running wasm tests in headless browser...");
     println!("🌐 {}", url);
 
-    let runner_path = match write_playwright_runner_script(port, &url) {
+    let runner_path = match write_playwright_runner_script(&node_runner_dir, port, &url) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("❌ {e}");
@@ -346,7 +435,7 @@ pub fn run_wasm_test_suite(tests_dir: &Path, filter_name: Option<&str>) -> i32 {
 
     let status = Command::new("node")
         .arg(&runner_path)
-        .current_dir(&project_root)
+        .current_dir(&node_runner_dir)
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status();
@@ -362,7 +451,7 @@ pub fn run_wasm_test_suite(tests_dir: &Path, filter_name: Option<&str>) -> i32 {
         Ok(_) => 1,
         Err(e) => {
             eprintln!("❌ failed to launch headless browser runner: {e}");
-            eprintln!("   Ensure Playwright is installed: npm i -D playwright");
+            eprintln!("   Ensure Node/npm are available and rerun `xos test --wasm`.");
             1
         }
     }
