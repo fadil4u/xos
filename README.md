@@ -1,6 +1,6 @@
 # 🐍 xos
 
-Cross-platform native runtime for Python and Rust apps with local AI, tensorized rendering, audio pipelines, and multi-target compilation (desktop, iOS, Java/JNI, WASM/Web).
+Python/Rust Applications, cross-platform (+ios📱) with built-in viewports, audio drivers, ai/ml/sci compute operations, graphics, text rasterization, and more.
 
 YouTube [@xlateai](https://youtube.com/@xlateai) • X/Twitter [@xlateai](https://x.com/xlateai) • Discord [xlateai](https://discord.gg/WvPaPG7DYh) • Docs [xlate.ai/docs](https://xlate.ai/docs)
 
