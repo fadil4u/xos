@@ -23,9 +23,10 @@ base64 = "0.22"
 ctrlc = "3.4"
 
 [features]
-default = ["llama_ct2", "whisper_ct2"]
+default = ["llama_ct2", "llama_burn", "whisper_ct2"]
 whisper_ct2 = ["xos-app/whisper_ct2", "xos-python/whisper_ct2"]
 llama_ct2 = ["xos-python/llama_ct2"]
+llama_burn = ["xos-python/llama_burn"]
 
 [[bin]]
 name = "xos"
