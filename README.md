@@ -1,149 +1,105 @@
 # 🐍 xos
 
-Python-first, cross-platform runtime (+ iOS 📱) for native apps with built-in local AI, tensorized viewports, audio pipelines, graphics, and scientific compute kernels.
+Cross-platform native runtime for Python and Rust apps with local AI, tensorized rendering, audio pipelines, and multi-target compilation (desktop, iOS, Java/JNI, WASM/Web).
 
 YouTube [@xlateai](https://youtube.com/@xlateai) • X/Twitter [@xlateai](https://x.com/xlateai) • Discord [xlateai](https://discord.gg/WvPaPG7DYh) • Docs [xlate.ai/docs](https://xlate.ai/docs)
 
-## ℹ️ What xos Is
+## 🎯 Vision
 
-xos is an experimental application framework with a Rust core and Python bindings designed to feel familiar to NumPy/PyTorch users while staying native and cross-platform.
+`xos` is building a serious alternative to JS-first app stacks: native performance, Python ergonomics, and one runtime surface across devices.
 
-- Write apps in Python with `xpy` (`xos py`) or run native Rust app targets with `xrs` (`xos rs-app`)
-- Build once for native desktop, iOS, Java/JNI hosts, and WASM/Web targets
-- Use local AI model flows (Whisper + Llama CT2) from CLI, Python, and Rust
-- Render directly to tensorized viewports (no JavaScript, HTML, or CSS stack)
+- No JavaScript, HTML, or CSS required for app rendering
+- Rust engine core with Python-first developer experience
+- Local-first AI integration directly in app/runtime workflows
+- A single CLI for run, compile, test, and deploy flows
 
-## 🚧 Maturity & Release Status
+## 🧱 What Exists Today
 
-- Current line: `v0.3.19-pre` releases
-- Approximate maturity: **~30% toward v1.0**
-- CI, packaging, and multi-target compile flows are active and improving
-- APIs and behavior can still change between prereleases
+- Python runtime with script mode (`xpy`, `xos py`) and app mode (`xos app`)
+- Native Rust app targets (`xrs`, `xos rs-app`)
+- Local AI model support:
+  - Whisper (CT2)
+  - Llama chat (CT2)
+- Compile targets:
+  - native desktop
+  - iOS
+  - Java/JNI (`xos-java`)
+  - WASM/Web
+- CI compiler lanes for Windows, macOS, Docker/Linux, and WASM
 
-## 🧠 AI Model Support (Local Inference)
+## 🚧 Release Status
 
-Implemented today:
+- Current line: `v0.3.19-pre`
+- Project maturity: roughly **30% toward v1.0**
+- APIs are actively evolving between prereleases
 
-1. Whisper (CT2, including tiny/base/small flows)
-2. Llama chat (CT2, including 1B/3B instruct variants)
+## ⚡ Quick Start
 
-In progress:
-
-1. Expanded model backends and ergonomics
-2. OCR and additional multimodal flows
-
-Current model behavior:
-
-1. Weights are downloaded/converted/cached on first use
-2. Model paths are exposed through CLI + Python APIs
-3. Equivalent functionality is available for Rust embeddings
-4. WASM AI support exists in preview form and is still limited
-
-## ✅ Progress Snapshot
-
-- [x] Python runtime and scripting (`xpy` / `xos py`)
-- [x] Multi-file Python app loading (`src/apps/<name>/`)
-- [x] Headless app mode
-- [x] Local chat + transcription model integrations
-- [x] iOS build/deploy pipeline in repo tooling
-- [x] WASM/Web compile + browser test workflows
-- [ ] Platform parity and hardening across all drivers
-- [ ] Expanded AI backends and model catalog
-- [ ] Broader test depth and performance benchmarking
-- [ ] Stabilization toward `v1.0`
-
-## 📁 Code Examples
-
-- Run Python examples: `xpy ./example-scripts/ball_lines.py`
-- Explore more demos under `example-scripts/` and Python apps under `src/apps/`
-
-## ⚡ Getting Started
-
-### Prerequisites
+### 1) Prerequisites
 
 - Rust toolchain: [rustup.rs](https://rustup.rs/)
 
-Optional extras by target:
+Optional by target:
 
-- Linux dependencies (build/audio stack):
+- Linux build/audio deps:
   ```bash
   sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev
   ```
-- WASM/Web:
+- WASM:
   ```bash
   rustup target add wasm32-unknown-unknown
   cargo install wasm-pack
   ```
-- iOS:
-  - macOS
-  - Xcode
-  - iOS device with Developer Mode enabled
+- iOS: macOS + Xcode + iOS device with Developer Mode
 
-### Install
-
-From repository root:
+### 2) Install CLI
 
 ```bash
 cargo build --release
 cargo install --path src/crates/xos-cli --force
 ```
 
-This installs `xos`, `xpy`, and `xrs` on your `PATH`.
+Installs `xos`, `xpy`, and `xrs`.
 
-## 🧰 Common Commands
+### 3) Run Something
 
 ```bash
-xos --help
+xpy ./example-scripts/ball_lines.py
+```
+
+## 🧰 Core Commands
+
+```bash
 xos -v
-xpy
-xpy <file-path>
-xos py <file-path>
+xpy <file.py>
 xos app <python-app-name>
 xrs <rust-app-subcommand>
-xos rs-app <rust-app-subcommand>
 xos compile
-xos compile --java
 xos compile --wasm
+xos compile --java
 xos compile --ios
-xos build
 xos test
 xos test --wasm
 xos path
 xos path --cli-exe
-xos status
-xos login
 ```
 
-Command notes:
+- `xpy <file>` == `xos py <file>`
+- `xrs <subcommand>` == `xos rs-app <subcommand>`
+- `xos compile --wasm` outputs bundle artifacts under `target/wasm/main/`
 
-- `xpy <file>` is equivalent to `xos py <file>`
-- `xrs <subcommand>` is equivalent to `xos rs-app <subcommand>`
-- `xos app <name>` runs Python apps from `src/apps/<name>/<name>.py`
-- `xos compile --java` builds the JNI host library (`xos-java`)
-- `xos compile --wasm` writes the browser bundle under `target/wasm/main/`
+## 📱 iOS
 
-## 📱 iOS Quick Start
-
-1. Connect your device by USB and enable **Developer Mode**
-2. In `src/crates/xos-ios`, generate/open the Xcode workspace and configure signing
-3. Run an iOS target, for example: `xos rs-app ios_sensors --ios`
-
-## 🔁 Rebuild + Troubleshooting
-
-- After Rust changes, run `xos compile` (or `xos build`, alias)
-- If CLI behavior looks stale, reinstall:
-  ```bash
-  cargo install --path src/crates/xos-cli --force
-  ```
-- Use `xos path` for repo root paths and `xos path --cli-exe` for the running CLI binary
+1. Connect device by USB and enable Developer Mode
+2. Configure signing in `src/crates/xos-ios`
+3. Run: `xos rs-app ios_sensors --ios`
 
 ## 🧪 Testing
 
-- Native tests: `xos test`
-- Browser/WASM tests: `xos test --wasm` (after a WASM compile flow)
-- CI currently exercises Windows, macOS, Docker/Linux, and WASM lanes
+- Native: `xos test`
+- Browser/WASM: `xos test --wasm`
 
-## 📚 Documentation
+## 📚 Docs
 
 - [https://xlate.ai/docs](https://xlate.ai/docs)
 
