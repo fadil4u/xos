@@ -6,6 +6,9 @@ pub mod ct2;
 #[cfg(all(feature = "llama_burn", not(target_arch = "wasm32"), not(target_os = "ios")))]
 pub mod burn;
 
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -39,6 +42,8 @@ pub enum StreamNextResult {
 enum BackendHandle {
     Ct2(u64),
     Burn(u64),
+    #[cfg(target_arch = "wasm32")]
+    Wasm(u64),
 }
 
 static HANDLES: OnceLock<Mutex<HashMap<u64, BackendHandle>>> = OnceLock::new();
@@ -69,9 +74,14 @@ pub fn create_handle(size: &str, backend: LlamaBackend) -> Result<u64, String> {
             { let _ = size; Err("LLaMA CT2 is unavailable in this build (enable llama_ct2 feature)".to_string()) }
         }
         LlamaBackend::Burn => {
+            #[cfg(target_arch = "wasm32")]
+            { return wasm::create_handle(size).map(|inner| register(BackendHandle::Wasm(inner))); }
             #[cfg(all(not(target_arch = "wasm32"), not(target_os = "ios"), feature = "llama_burn"))]
             { return burn::llama::create_handle(size).map(|inner| register(BackendHandle::Burn(inner))); }
-            #[cfg(not(all(not(target_arch = "wasm32"), not(target_os = "ios"), feature = "llama_burn")))]
+            #[cfg(all(
+                not(target_arch = "wasm32"),
+                not(all(not(target_os = "ios"), feature = "llama_burn"))
+            ))]
             { let _ = size; Err("LLaMA Burn is unavailable in this build (enable llama_burn feature)".to_string()) }
         }
     }
@@ -92,6 +102,10 @@ pub fn release_handle(id: u64) {
                 #[cfg(not(all(not(target_arch = "wasm32"), not(target_os = "ios"), feature = "llama_burn")))]
                 { let _ = inner; unreachable!() }
             }
+            #[cfg(target_arch = "wasm32")]
+            BackendHandle::Wasm(inner) => {
+                wasm::release_handle(inner);
+            }
         }
     }
 }
@@ -111,6 +125,10 @@ pub fn forward(id: u64, prompt: &str) -> Result<String, String> {
             #[cfg(not(all(not(target_arch = "wasm32"), not(target_os = "ios"), feature = "llama_burn")))]
             { let _ = (inner, prompt); unreachable!() }
         }
+        #[cfg(target_arch = "wasm32")]
+        BackendHandle::Wasm(inner) => {
+            return wasm::forward(inner, prompt);
+        }
     }
 }
 
@@ -128,6 +146,10 @@ pub fn stream_start(id: u64, prompt: &str) -> Result<(), String> {
             { return burn::llama::stream_start(inner, prompt); }
             #[cfg(not(all(not(target_arch = "wasm32"), not(target_os = "ios"), feature = "llama_burn")))]
             { let _ = (inner, prompt); unreachable!() }
+        }
+        #[cfg(target_arch = "wasm32")]
+        BackendHandle::Wasm(inner) => {
+            return wasm::stream_start(inner, prompt);
         }
     }
 }
@@ -163,6 +185,10 @@ pub fn stream_next(id: u64) -> StreamNextResult {
             }
             #[cfg(not(all(not(target_arch = "wasm32"), not(target_os = "ios"), feature = "llama_burn")))]
             { let _ = inner; unreachable!() }
+        }
+        #[cfg(target_arch = "wasm32")]
+        BackendHandle::Wasm(inner) => {
+            return wasm::stream_next(inner);
         }
     }
 }

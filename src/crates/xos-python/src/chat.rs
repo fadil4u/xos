@@ -172,7 +172,11 @@ class LlamaModel:
         self._template_fn = _TEMPLATES.get(template) if template else None
 
     def __del__(self):
-        _release_handle_native(self._handle_id)
+        try:
+            _release_handle_native(self._handle_id)
+        except Exception:
+            # Avoid destructor-time exceptions in minimal wasm stdlib environments.
+            pass
 
     def _apply_template(self, prompt):
         if self._template_fn is not None:

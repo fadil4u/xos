@@ -26,7 +26,12 @@ class ChatApp(xos.Application):
         super().__init__()
 
         self._model_name    = "LLaMA 3.2 · 1B Instruct"
-        self._model         = xos.ai.chat.llama.load("1b-instruct", template=None,backend="burn")
+        self._model         = None
+        self._model_error   = ""
+        try:
+            self._model = xos.ai.chat.llama.load("1b-instruct", template=None, backend="burn")
+        except Exception as exc:
+            self._model_error = str(exc)
         self._messages      = []
         self._generating    = False
         self._summarizing   = False

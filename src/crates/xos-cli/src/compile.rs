@@ -682,6 +682,46 @@ fn write_wasm_index_html(output_dir: &Path) -> io::Result<()> {
 <body>
   <canvas id="xos-canvas" width="256" height="256"></canvas>
   <script type="module">
+    let __xosLlamaPipelinePromise = null;
+    async function __xosEnsureLlamaPipeline() {
+      if (__xosLlamaPipelinePromise) {
+        return __xosLlamaPipelinePromise;
+      }
+      __xosLlamaPipelinePromise = (async () => {
+        const mod = await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");
+        if (mod.env) {
+          mod.env.allowLocalModels = false;
+          mod.env.useBrowserCache = true;
+        }
+        return mod.pipeline(
+          "text-generation",
+          "Xenova/Llama-3.2-1B-Instruct",
+          { dtype: "q4", device: "webgpu" }
+        );
+      })();
+      return __xosLlamaPipelinePromise;
+    }
+    globalThis.__xos_wasm_llama_generate = async (prompt) => {
+      const pipe = await __xosEnsureLlamaPipeline();
+      const out = await pipe(String(prompt ?? ""), {
+        max_new_tokens: 160,
+        temperature: 0.7,
+        top_p: 0.9,
+        do_sample: true,
+        return_full_text: false,
+      });
+      if (Array.isArray(out) && out.length > 0) {
+        const row = out[0];
+        if (row && typeof row.generated_text === "string") {
+          return row.generated_text;
+        }
+      }
+      if (typeof out === "string") {
+        return out;
+      }
+      return "";
+    };
+
     const params = new URLSearchParams(location.search);
     const stagedId = params.get("xpy_id");
     if (stagedId) {
