@@ -1,31 +1,8 @@
 # 🐍 xos
 
-Python/Rust Applications, cross-platform (+ios📱) with built-in viewports, audio drivers, ai/ml/sci compute operations, graphics, text rasterization, and more.
+A new standard library for python (🐍 xpy 🐍), it's cross-platform (+ios📱) comes with built-in viewports (better than just matplotlib), audio drivers, pretrained ai models, optimized tensor compute operators/kernels, graphics primitives, text rasterization, networking, meshes, authentication, and more.
 
 YouTube [@xlateai](https://youtube.com/@xlateai) • X/Twitter [@xlateai](https://x.com/xlateai) • Discord [xlateai](https://discord.gg/WvPaPG7DYh) • Docs [xlate.ai/docs](https://xlate.ai/docs)
-
-## 🎯 Vision
-
-`xos` is building a serious alternative to JS-first app stacks: native performance, Python ergonomics, and one runtime surface across devices.
-
-- No JavaScript, HTML, or CSS required for app rendering
-- Rust engine core with Python-first developer experience
-- Local-first AI integration directly in app/runtime workflows
-- A single CLI for run, compile, test, and deploy flows
-
-## 🧱 What Exists Today
-
-- Python runtime with script mode (`xpy`, `xos py`) and app mode (`xos app`)
-- Native Rust app targets (`xrs`, `xos rs-app`)
-- Local AI model support:
-  - Whisper (CT2)
-  - Llama chat (CT2)
-- Compile targets:
-  - native desktop
-  - iOS
-  - Java/JNI (`xos-java`)
-  - WASM/Web
-- CI compiler lanes for Windows, macOS, Docker/Linux, and WASM
 
 ## 🚧 Release Status
 
