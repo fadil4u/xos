@@ -6,6 +6,7 @@ use xos_cli::compile;
 use xos_cli::daemon;
 #[cfg(all(not(target_arch = "wasm32"), any(target_os = "macos", target_os = "windows")))]
 use xos_cli::daemon_remote;
+use xos_cli::wasm_browser_tests;
 #[cfg(not(target_arch = "wasm32"))]
 use serde_json::json;
 #[cfg(not(target_arch = "wasm32"))]
@@ -170,6 +171,9 @@ enum Commands {
         /// Directory to search (default: `<project>/src/tests`)
         #[arg(long)]
         path: Option<PathBuf>,
+        /// Run tests in headless browser wasm runtime.
+        #[arg(long)]
+        wasm: bool,
     },
     /// Execute Python scripts (`xpy` is a shortcut for this command).
     #[command(name = "py", visible_alias = "python")]
@@ -998,7 +1002,7 @@ fn main() {
         }) => {
             run_path_command(code, data, cli_exe);
         }
-        Some(Commands::Test { name, path }) => {
+        Some(Commands::Test { name, path, wasm }) => {
             let root = match xos::find_xos_project_root() {
                 Ok(r) => r,
                 Err(e) => {
@@ -1011,7 +1015,14 @@ fn main() {
                 eprintln!("❌ tests directory not found: {}", tests_dir.display());
                 std::process::exit(1);
             }
-            std::process::exit(run_test_suite(&tests_dir, name.as_deref()));
+            if wasm {
+                std::process::exit(wasm_browser_tests::run_wasm_test_suite(
+                    &tests_dir,
+                    name.as_deref(),
+                ));
+            } else {
+                std::process::exit(run_test_suite(&tests_dir, name.as_deref()));
+            }
         }
         Some(Commands::Py { file, wasm, rest }) => {
             if let Some(file_path) = file {
