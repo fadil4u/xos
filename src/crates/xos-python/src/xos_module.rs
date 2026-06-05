@@ -963,6 +963,38 @@ fn apply_minecraft_colors(input: &str) -> String {
     out
 }
 
+#[cfg(target_arch = "wasm32")]
+fn strip_minecraft_colors(input: &str) -> String {
+    let mut out = String::new();
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            if matches!(chars.peek(), Some('&')) {
+                let _ = chars.next();
+                out.push('&');
+                continue;
+            }
+            out.push(ch);
+            continue;
+        }
+        if ch == '&' {
+            if matches!(chars.peek(), Some('&')) {
+                let _ = chars.next();
+                out.push('&');
+                continue;
+            }
+            if chars.peek().is_some() {
+                let _ = chars.next();
+                continue;
+            }
+            out.push('&');
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
 /// xos.colorize("&aHello &rworld") -> ANSI-colored string
 fn xos_colorize(args: FuncArgs, vm: &VirtualMachine) -> PyResult {
     let text: String = args.bind(vm)?;
@@ -984,9 +1016,19 @@ fn xos_print_color(args: FuncArgs, vm: &VirtualMachine) -> PyResult {
     } else {
         "\n".to_string()
     };
-    let rendered = apply_minecraft_colors(&text);
-    print!("{rendered}{end}");
-    let _ = std::io::stdout().flush();
+    #[cfg(target_arch = "wasm32")]
+    {
+        // wasm xpy does not have native ANSI terminals; emit visible plain text to browser console.
+        let mut rendered = strip_minecraft_colors(&text);
+        rendered.push_str(&end);
+        xos_core::print(&rendered);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let rendered = apply_minecraft_colors(&text);
+        print!("{rendered}{end}");
+        let _ = std::io::stdout().flush();
+    }
     Ok(vm.ctx.none())
 }
 
