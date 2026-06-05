@@ -92,9 +92,9 @@ def test_llama_ct2_streaming():
 
     result = ""
 
-    deadline = time.time() + 120
+    deadline = xos.time.time() + 120
 
-    while time.time() < deadline:
+    while xos.time.time() < deadline:
         token = handle.poll()
 
         if token is None:
