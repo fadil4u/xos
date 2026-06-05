@@ -114,21 +114,17 @@ fn blit_frame_to_canvas(
     if copy_len < len {
         present_rgba[copy_len..].fill(0);
     }
-    let needs_new = image_data
-        .as_ref()
-        .map(|img| img.width() != width || img.height() != height)
-        .unwrap_or(true);
-    if needs_new {
-        *image_data = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
-            wasm_bindgen::Clamped(&present_rgba[..len]),
-            width,
-            height,
-        )
-        .ok();
-    } else if let Some(img) = image_data.as_ref() {
-        let dst = js_sys::Uint8Array::new(&img.data().into());
-        dst.copy_from(&present_rgba[..len]);
-    }
+    // Rebuild ImageData each frame from the latest RGBA buffer.
+    //
+    // Reading `ImageData.data()` and mutating its backing typed array in-place can
+    // hit detached/out-of-bounds ArrayBuffer states in some browser/runtime combinations.
+    // Creating a fresh ImageData avoids that unstable path.
+    *image_data = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
+        wasm_bindgen::Clamped(&present_rgba[..len]),
+        width,
+        height,
+    )
+    .ok();
     if let Some(img) = image_data.as_ref() {
         let _ = context.put_image_data(img, 0.0, 0.0);
     }
