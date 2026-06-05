@@ -26,7 +26,7 @@ getrandom_04 = { package = "getrandom", version = "0.4.2", features = ["wasm_js"
 uuid = { version = "1", features = ["v4", "js"] }
 
 [features]
-default = ["whisper", "whisper_ct2"]
+default = ["whisper", "whisper_ct2", "llama_burn"]
 whisper = ["xos-core/whisper", "xos-python/whisper"]
 whisper_burn = ["whisper", "xos-core/whisper_burn", "xos-python/whisper_burn"]
 whisper_ct2 = ["whisper", "xos-core/whisper_ct2", "xos-python/whisper_ct2", "xos-app/whisper_ct2"]
