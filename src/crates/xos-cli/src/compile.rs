@@ -598,6 +598,66 @@ fn rustup_target_installed(target: &str) -> bool {
     }
 }
 
+fn ensure_wasm_pack_installed() -> bool {
+    if command_available("wasm-pack") {
+        return true;
+    }
+
+    println!("📦 `wasm-pack` not found. Installing automatically (first run only)...");
+    let status = Command::new("cargo")
+        .args(["install", "wasm-pack"])
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status();
+
+    match status {
+        Ok(s) if s.success() => {
+            if command_available("wasm-pack") {
+                true
+            } else {
+                eprintln!("❌ `wasm-pack` install finished, but command is still unavailable.");
+                eprintln!("   Try opening a new shell and rerun `xos compile --wasm`.");
+                false
+            }
+        }
+        Ok(s) => {
+            eprintln!("❌ automatic `wasm-pack` install failed ({s}).");
+            eprintln!("   You can retry manually: cargo install wasm-pack");
+            false
+        }
+        Err(e) => {
+            eprintln!("❌ failed to run `cargo install wasm-pack`: {e}");
+            false
+        }
+    }
+}
+
+fn ensure_wasm_target_installed() -> bool {
+    if rustup_target_installed("wasm32-unknown-unknown") {
+        return true;
+    }
+
+    println!("🎯 wasm target missing. Installing `wasm32-unknown-unknown`...");
+    let status = Command::new("rustup")
+        .args(["target", "add", "wasm32-unknown-unknown"])
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status();
+
+    match status {
+        Ok(s) if s.success() => rustup_target_installed("wasm32-unknown-unknown"),
+        Ok(s) => {
+            eprintln!("❌ failed to install wasm target ({s}).");
+            eprintln!("   You can retry manually: rustup target add wasm32-unknown-unknown");
+            false
+        }
+        Err(e) => {
+            eprintln!("❌ failed to run rustup target install: {e}");
+            false
+        }
+    }
+}
+
 fn write_wasm_index_html(output_dir: &Path) -> io::Result<()> {
     let index_html = output_dir.join("index.html");
     let html = r#"<!doctype html>
@@ -797,19 +857,17 @@ pub fn compile_wasm(clean: bool) -> bool {
         return false;
     }
 
-    if !command_available("wasm-pack") {
-        eprintln!("❌ `wasm-pack` not found. Install it by running `cargo install wasm-pack`.");
-        return false;
-    }
     if !command_available("rustup") {
         eprintln!("❌ `rustup` not found. Install rustup first: https://rustup.rs/");
         return false;
     }
-    if !rustup_target_installed("wasm32-unknown-unknown") {
-        eprintln!("❌ wasm target not installed: wasm32-unknown-unknown");
-        eprintln!("   Run: rustup target add wasm32-unknown-unknown");
+    if !ensure_wasm_pack_installed() {
         return false;
     }
+    if !ensure_wasm_target_installed() {
+        return false;
+    }
+    #[cfg(not(windows))]
     if !command_available("zip") {
         eprintln!("❌ `zip` command not found.");
         eprintln!("   On Ubuntu/Debian: sudo apt-get update && sudo apt-get install -y zip");
