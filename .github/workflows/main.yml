@@ -17,8 +17,9 @@ permissions:
   packages: write
 
 concurrency:
-  # CI currently runs from pull_request (and manual dispatch) only.
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  # 🚦 One CI lane per PR (or ref for manual runs).
+  # New commits should cancel older in-progress runs and favor latest SHA.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
