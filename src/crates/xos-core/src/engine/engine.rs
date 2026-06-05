@@ -2,8 +2,6 @@ use super::f3_menu::F3Menu;
 
 use crate::burn_raster;
 use crate::compute_device::ComputeDevice;
-#[cfg(target_arch = "wasm32")]
-use burn::tensor::TensorPrimitive;
 use xos_tensor::{BurnTensor, WgpuDevice};
 use crate::time::Instant;
 use std::ptr::NonNull;
@@ -120,10 +118,7 @@ pub struct FrameState {
 /// Drain pending fusion ops before async host readback (must not block-sync on wasm).
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn drain_gpu_for_readback(tensor: &BurnTensor<3>) {
-    let TensorPrimitive::Float(fusion) = tensor.clone().into_primitive() else {
-        return;
-    };
-    fusion.client.drain();
+    let _ = tensor;
 }
 
 impl FrameState {

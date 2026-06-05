@@ -1,4 +1,3 @@
-use serde_json::json;
 use std::fs;
 use std::io::Write;
 use std::net::TcpStream;
@@ -198,30 +197,28 @@ fn build_wasm_test_runner_source(
     test_files: &[PathBuf],
     filter_name: Option<&str>,
 ) -> Result<String, String> {
-    let mut cases = Vec::with_capacity(test_files.len());
+    let mut case_lines = Vec::with_capacity(test_files.len());
     for path in test_files {
         let source = fs::read_to_string(path)
             .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
         let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
-        cases.push(json!({
-            "path": canonical.display().to_string(),
-            "source": source,
-        }));
+        let path_lit = serde_json::to_string(&canonical.display().to_string())
+            .map_err(|e| format!("serialize test path literal: {e}"))?;
+        let source_lit = serde_json::to_string(&source)
+            .map_err(|e| format!("serialize test source literal: {e}"))?;
+        case_lines.push(format!("    ({path_lit}, {source_lit}),"));
     }
-    let payload =
-        serde_json::to_string(&cases).map_err(|e| format!("serialize wasm test payload: {e}"))?;
+    let cases_literal = format!("[\n{}\n]", case_lines.join("\n"));
     let filter_literal = match filter_name {
         Some(name) => {
             serde_json::to_string(name).map_err(|e| format!("serialize test name filter: {e}"))?
         }
-        None => "null".to_string(),
+        None => "None".to_string(),
     };
 
     let script = format!(
-        r#"import json
-import xos
-
-_cases = json.loads({payload_literal})
+        r#"import xos
+_cases = {cases_literal}
 _name_filter = {filter_literal}
 _load_failures = 0
 
@@ -237,8 +234,8 @@ def _exec_case(path, source):
     xos._register_module_tests(g)
 
 for case in _cases:
-    _path = case.get("path", "<unknown>")
-    _source = case.get("source", "")
+    _path = case[0] if len(case) > 0 else "<unknown>"
+    _source = case[1] if len(case) > 1 else ""
     try:
         _exec_case(_path, _source)
     except Exception as e:
@@ -254,8 +251,7 @@ except Exception as e:
 _exit_ok = bool(_ok) and (_load_failures == 0)
 print("{sentinel} " + ("1" if _exit_ok else "0"))
 "#,
-        payload_literal = serde_json::to_string(&payload)
-            .map_err(|e| format!("serialize payload string literal: {e}"))?,
+        cases_literal = cases_literal,
         filter_literal = filter_literal,
         sentinel = TEST_DONE_SENTINEL,
     );
@@ -281,7 +277,17 @@ const timeoutMs = 180000;
 let done = false;
 let exitCode = 1;
 
-const browser = await chromium.launch({{ headless: true }});
+const browser = await chromium.launch({{
+  headless: true,
+  args: [
+    "--disable-gpu",
+    "--enable-unsafe-webgpu",
+    "--use-angle=swiftshader",
+    "--use-vulkan=swiftshader",
+    "--ignore-gpu-blocklist",
+    "--no-sandbox",
+  ],
+}});
 const page = await browser.newPage({{
   viewport: {{ width: 1400, height: 900 }},
 }});
