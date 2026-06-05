@@ -1,5 +1,0 @@
-{
-  "1b-instruct-burn": {
-    "zip_url": "https://cas-bridge.xethub.hf.co/xet-bridge-us/6a1ee76bacced0adcf803e9a/1e0576c59f83f31dbc169712810df34faaed069a91c08ffb886ab96674eb7aa9?Expires=1780514826&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9jYXMtYnJpZGdlLnhldGh1Yi5oZi5jby94ZXQtYnJpZGdlLXVzLzZhMWVlNzZiYWNjZWQwYWRjZjgwM2U5YS8xZTA1NzZjNTlmODNmMzFkYmMxNjk3MTI4MTBkZjM0ZmFhZWQwNjlhOTFjMDhmZmI4ODZhYjk2Njc0ZWI3YWE5KiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc4MDUxNDgyNn19fV19&Signature=MEYCIQCgoeXue4wNJSa3sfPZhKdWLph4fdMGQsIpRPXZxDSFYgIhANyJyLA5ejdT2gkbKReaiFstwfzyxEvBX-GYWXQyZ5wZ&Key-Pair-Id=K1LYXO563TGWFU&X-Xet-Cas-Uid=684136dd4f3e4284e975f611&response-content-disposition=attachment%3B+filename*%3DUTF-8%27%271b-instruct-burn.zip%3B+filename%3D%221b-instruct-burn.zip%22%3B&response-content-type=application%2Fzip&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=cas%2F20260603%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20260603T182706Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=576854ecd8fcf4c0064dd95ebbe586214f060b9a7815ee0daa77aa08cff0799d"
-  }
-}

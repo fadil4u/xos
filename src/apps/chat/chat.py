@@ -27,19 +27,18 @@ class ChatApp(xos.Application):
 
         self._model_name    = "LLaMA 3.2 · 1B Instruct"
         self._model         = None
-        self._model_error   = ""
+        self._model_error   = None
         try:
-            self._model = xos.ai.chat.llama.load("1b-instruct", template=None, backend="burn")
-        except Exception as exc:
-            self._model_error = str(exc)
+            self._model = xos.ai.chat.llama.load("1b-instruct", template=None)
+        except Exception as e:
+            self._model_name  = "LLaMA unavailable"
+            self._model_error = str(e)
         self._messages      = []
         self._generating    = False
         self._summarizing   = False
         self._current_reply = ""
         self._summary_buf   = ""
         self._stream_handle = None
-        self._gen_start     = None
-        self._gen_tokens    = 0
 
         self.keyboard  = xos.ui.onscreen_keyboard()
         self.header    = _text(self, 0.0, 0.0, 1.0, _HEADER_H,
@@ -126,8 +125,6 @@ class ChatApp(xos.Application):
             return
         self._current_reply = ""
         self._generating    = True
-        self._gen_start     = None
-        self._gen_tokens    = 0
         self._stream_handle = self._model.forward(self._build_raw(), streaming=True)
 
     def _clear_input(self):
@@ -149,9 +146,7 @@ class ChatApp(xos.Application):
                 lines.append(f"{label}  {m['content']}")
             elif m["role"] == "assistant":
                 label = f"[AI ](color=GREEN size={_LABEL_SIZE})"
-                tps   = m.get("tps")
-                stat  = f"\n[{tps:.1f} tok/s](color=GRAY size=16)" if tps else ""
-                lines.append(f"{label}  {m['content']}{stat}")
+                lines.append(f"{label}  {m['content']}")
         if self._generating:
             label = f"[AI ](color=GREEN size={_LABEL_SIZE})"
             reply = self._current_reply if self._current_reply else "…"
@@ -166,12 +161,7 @@ class ChatApp(xos.Application):
             note   = f"  [compressing…](color=CYAN size={_HEADER_SIZE})"
         elif self._generating:
             status = f"[●](color=YELLOW size={_HEADER_SIZE})"
-            if self._gen_start and self._gen_tokens > 0:
-                elapsed = xos.time.perf_counter() - self._gen_start
-                live    = self._gen_tokens / elapsed if elapsed else 0
-                note    = f"  [{live:.1f} tok/s](color=YELLOW size={_HEADER_SIZE})"
-            else:
-                note    = ""
+            note   = ""
         else:
             status = f"[●](color=GREEN size={_HEADER_SIZE})"
             note   = ""
@@ -187,30 +177,25 @@ class ChatApp(xos.Application):
     def tick(self):
         if self._stream_handle is not None:
             while True:
-                result = self._stream_handle.poll()
-                if result.done:
+                token = self._stream_handle.poll()
+                if token is None:
                     self._stream_handle = None
                     if self._summarizing:
                         self._apply_summary(self._summary_buf)
                     else:
-                        elapsed = xos.time.perf_counter() - self._gen_start if self._gen_start else None
-                        tps     = self._gen_tokens / elapsed if elapsed else None
-                        self._messages.append({"role": "assistant", "content": self._current_reply, "tps": tps})
+                        self._messages.append({"role": "assistant", "content": self._current_reply})
                         self._current_reply = ""
                         self._generating    = False
                         if self._needs_summary():
                             self._start_summary()
                     break
-                elif result.ready:
-                    if self._summarizing:
-                        self._summary_buf += result.token
-                    else:
-                        if self._gen_start is None:
-                            self._gen_start = xos.time.perf_counter()
-                        self._gen_tokens    += 1
-                        self._current_reply += result.token
-                else:
+                elif token == "":
                     break
+                else:
+                    if self._summarizing:
+                        self._summary_buf += token
+                    else:
+                        self._current_reply += token
 
         self.input_box.focused = True
         self.keyboard.tick(self)
