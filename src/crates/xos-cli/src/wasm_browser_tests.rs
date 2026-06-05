@@ -294,7 +294,7 @@ const page = await browser.newPage({{
 
 page.on("console", (msg) => {{
   const text = msg.text();
-  console.log(text);
+  process.stdout.write(text.endsWith("\n") ? text : text + "\n");
   if (text.startsWith(sentinel + " ")) {{
     const flag = text.slice((sentinel + " ").length).trim();
     exitCode = flag === "1" ? 0 : 1;
