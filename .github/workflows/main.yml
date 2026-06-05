@@ -125,7 +125,17 @@ jobs:
                   "❌ Version bump required for PRs into main.\n"
                   f"Current PR version: {current_version}\n"
                   f"Base branch version: {previous_version}\n\n"
-                  "Please bump Cargo.toml [workspace.package].version and push again."
+                  "Please bump Cargo.toml [workspace.package].version and push again.\n\n"
+                  "📝 NOTES:\n"
+                  "- xos version format is: MAJOR.MINOR.PATCH-preN (example: 0.3.19-pre9)\n"
+                  "- Think of this as two moving parts:\n"
+                  "  1) Base release line: MAJOR.MINOR.PATCH\n"
+                  "  2) Pre-release revision: preN\n"
+                  "- Most PRs should increment only the pre-release number.\n"
+                  "  Example: 0.3.19-pre8 -> 0.3.19-pre9\n"
+                  "- If main has moved since you branched, rebase/merge main and bump again.\n"
+                  "- Edit root Cargo.toml under [workspace.package] version = \"...\".\n"
+                  "- After bumping, commit and push. CI will re-run automatically."
               )
               print(msg)
               summary = os.environ.get("GITHUB_STEP_SUMMARY")
