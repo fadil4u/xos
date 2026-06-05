@@ -1,5 +1,4 @@
 import xos
-import time
 
 @xos.test
 def test_model_path():
@@ -98,7 +97,7 @@ def test_llama_ct2_streaming():
         if poll.ready:
             result += poll.token
         else:
-            time.sleep(0.001)
+            xos.sleep(0.001)
 
     assert len(result.strip()) > 0, "Expected non-empty streaming result"
 
@@ -157,6 +156,6 @@ def test_llama_burn_streaming():
         if poll.ready:
             result += poll.token
         else:
-            time.sleep(0.001)
+            xos.sleep(0.001)
 
     assert len(result.strip()) > 0, "Expected non-empty streaming result"

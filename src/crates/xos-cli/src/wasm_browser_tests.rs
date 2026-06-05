@@ -276,6 +276,20 @@ const timeoutMs = 180000;
 
 let done = false;
 let exitCode = 1;
+let runnerError = false;
+
+function markRunnerError(label, err) {{
+  runnerError = true;
+  console.error(`[wasm-test] ${{label}}: ${{err}}`);
+}}
+
+process.on("uncaughtException", (err) => {{
+  markRunnerError("uncaught exception", err);
+}});
+
+process.on("unhandledRejection", (err) => {{
+  markRunnerError("unhandled rejection", err);
+}});
 
 const browser = await chromium.launch({{
   headless: true,
@@ -304,11 +318,21 @@ page.on("console", (msg) => {{
 
 page.on("pageerror", (err) => {{
   console.error(`[wasm-test] page error: ${{err}}`);
+  // Keep the browser runner alive so the Python test harness can
+  // continue collecting failures from remaining tests.
+}});
+
+page.on("crash", () => {{
+  console.error("[wasm-test] page crashed");
   done = true;
   exitCode = 1;
 }});
 
-await page.goto(targetUrl, {{ waitUntil: "load" }});
+try {{
+  await page.goto(targetUrl, {{ waitUntil: "load" }});
+}} catch (err) {{
+  markRunnerError("page goto error", err);
+}}
 
 const started = Date.now();
 while (!done) {{
@@ -320,7 +344,14 @@ while (!done) {{
   }}
 }}
 
-await browser.close();
+try {{
+  await browser.close();
+}} catch (err) {{
+  markRunnerError("browser close error", err);
+}}
+if (runnerError && exitCode === 0) {{
+  exitCode = 1;
+}}
 process.exit(exitCode);
 "#,
         url_literal =

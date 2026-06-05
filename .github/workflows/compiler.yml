@@ -110,6 +110,11 @@ jobs:
         with:
           version: latest
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install Linux native deps
         shell: bash
         run: |
@@ -124,6 +129,12 @@ jobs:
           cargo run -p xos-cli --bin xos -- compile --wasm
           test -s target/wasm/main/xos-wasm.zip
           ls -lh target/wasm/main/xos-wasm.zip
+
+      - name: WASM Tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run -p xos-cli --bin xos -- test --wasm
 
       - name: Upload wasm artifact
         uses: actions/upload-artifact@v4
