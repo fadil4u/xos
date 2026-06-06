@@ -128,3 +128,16 @@ whisper_ct2 = ["dep:ct2rs", "dep:ureq", "dep:zip"]
 silero_vad = ["dep:ort", "dep:ureq", "whisper"]
 llama_ct2 = ["dep:ct2rs", "dep:ureq", "dep:zip"]
 llama_burn = ["dep:burn-store", "dep:tokenizers", "dep:ureq", "dep:zip", "dep:half", "dep:cubecl-common"]
+
+# ── CT2 BLAS backend per platform ─────────────────────────────────────────────
+# The broad non-wasm/non-iOS section above already sets whisper+ruy (ARM fallback).
+# These sections layer in a faster BLAS where available; Cargo merges the features.
+
+[target.'cfg(all(target_os = "windows", target_arch = "x86_64"))'.dependencies]
+ct2rs = { version = "0.9.18", optional = true, default-features = false, features = ["dnnl"] }
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
+ct2rs = { version = "0.9.18", optional = true, default-features = false, features = ["openblas"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ct2rs = { version = "0.9.18", optional = true, default-features = false, features = ["accelerate"] }

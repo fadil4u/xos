@@ -82,7 +82,7 @@ fn with_cached_generator<T>(
             cfg.compute_type = ComputeType::AUTO;
             // 1B models have small per-layer matrices; >4 threads hurts more than it helps
             // due to synchronization overhead and memory-bandwidth saturation.
-            cfg.num_threads_per_replica = 4;
+            cfg.num_threads_per_replica = 8;
             let generator = Ct2Generator::new(model_dir, &cfg)
                 .map_err(|e| format!("LLaMA CT2 load {}: {e}", model_dir.display()))?;
             *slot = Some(CachedLlamaModel { key, generator });
