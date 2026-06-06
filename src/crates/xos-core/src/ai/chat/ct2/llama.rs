@@ -19,10 +19,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use ct2rs::tokenizers::auto::Tokenizer as AutoTokenizer;
-use ct2rs::{Config, GenerationOptions, GenerationStepResult, Generator};
+use ct2rs::{ComputeType, Config, GenerationOptions, GenerationStepResult, Generator};
 
 type Ct2Generator = Generator<AutoTokenizer>;
 
@@ -77,11 +77,12 @@ fn with_cached_generator<T>(
         let needs_load = slot.as_ref().map(|m| m.key != key).unwrap_or(true);
         if needs_load {
             let mut cfg = Config::default();
-            cfg.num_threads_per_replica = std::thread::available_parallelism()
-                .map(|n| n.get())
-                .unwrap_or(4)
-                .min(8);
-            cfg.tensor_parallel = false;
+            // AUTO picks the fastest compute type the CPU supports (int8 or int8_float32).
+            // DEFAULT inherits the model file's type, which may be slow float32.
+            cfg.compute_type = ComputeType::AUTO;
+            // 1B models have small per-layer matrices; >4 threads hurts more than it helps
+            // due to synchronization overhead and memory-bandwidth saturation.
+            cfg.num_threads_per_replica = 4;
             let generator = Ct2Generator::new(model_dir, &cfg)
                 .map_err(|e| format!("LLaMA CT2 load {}: {e}", model_dir.display()))?;
             *slot = Some(CachedLlamaModel { key, generator });
@@ -149,26 +150,9 @@ struct LlamaWorker {
     stream_rx: Arc<Mutex<Option<Receiver<Option<String>>>>>,
 }
 
-// ── weak registry ─────────────────────────────────────────────────────────────
+// ── worker spawn ──────────────────────────────────────────────────────────────
 
-static MODEL_REGISTRY: OnceLock<Mutex<HashMap<String, Weak<LlamaWorker>>>> = OnceLock::new();
-
-fn registry() -> &'static Mutex<HashMap<String, Weak<LlamaWorker>>> {
-    MODEL_REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-/// Returns a strong Arc for `key`, creating a new worker if none exists or the previous one died.
-fn get_or_create_worker(key: &str) -> Result<Arc<LlamaWorker>, String> {
-    let mut reg = registry().lock().unwrap();
-
-    // Fast path: existing worker still alive.
-    if let Some(weak) = reg.get(key) {
-        if let Some(arc) = weak.upgrade() {
-            return Ok(arc);
-        }
-        reg.remove(key);
-    }
-
+fn spawn_worker(key: &str) -> Result<Arc<LlamaWorker>, String> {
     let (tx, rx) = mpsc::channel::<InferenceJob>();
     let busy = Arc::new(AtomicBool::new(false));
     let stream_rx: Arc<Mutex<Option<Receiver<Option<String>>>>> = Arc::new(Mutex::new(None));
@@ -180,8 +164,8 @@ fn get_or_create_worker(key: &str) -> Result<Arc<LlamaWorker>, String> {
         .name(format!("xos-llama-{key}"))
         .spawn(move || {
             // rx.recv() returns Err when the Sender (inside LlamaWorker.tx) is dropped,
-            // which happens when the last Arc<LlamaWorker> drops. The thread then exits
-            // naturally, dropping the thread-local LLAMA_MODEL_CACHE and freeing the model.
+            // which happens when the Arc<LlamaWorker> is removed from HANDLES and all
+            // in-flight clones drop. The thread then exits naturally, freeing the model.
             while let Ok(job) = rx.recv() {
                 let dir = match resolve_model_dir(&thread_key) {
                     Ok(d) => d,
@@ -212,15 +196,12 @@ fn get_or_create_worker(key: &str) -> Result<Arc<LlamaWorker>, String> {
         })
         .map_err(|e| format!("xos-llama-{key} spawn: {e}"))?;
 
-    let worker = Arc::new(LlamaWorker { tx, busy, stream_rx });
-    reg.insert(key.to_string(), Arc::downgrade(&worker));
-    Ok(worker)
+    Ok(Arc::new(LlamaWorker { tx, busy, stream_rx }))
 }
 
 // ── handle table ──────────────────────────────────────────────────────────────
 // Each Python LlamaModel owns one entry here. When __del__ fires, the entry is
-// removed. When the last handle for a given model key is removed, the Arc count
-// drops to zero and the worker thread exits.
+// removed; once all in-flight Arc clones drop too, the worker thread exits.
 
 static HANDLES: OnceLock<Mutex<HashMap<u64, Arc<LlamaWorker>>>> = OnceLock::new();
 static NEXT_HANDLE_ID: AtomicU64 = AtomicU64::new(1);
@@ -238,7 +219,7 @@ fn get_handle(id: u64) -> Option<Arc<LlamaWorker>> {
 /// Called by Python `load()`. Returns a handle ID that keeps the worker alive.
 pub fn create_handle(size: &str) -> Result<u64, String> {
     let key = ct2_canonical_key(size);
-    let worker = get_or_create_worker(&key)?;
+    let worker = spawn_worker(&key)?;
     let id = NEXT_HANDLE_ID.fetch_add(1, Ordering::Relaxed);
     handles().lock().unwrap().insert(id, worker);
     Ok(id)
